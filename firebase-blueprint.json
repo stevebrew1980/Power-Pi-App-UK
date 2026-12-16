@@ -1,0 +1,160 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated VirtaPi account profile without PII",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "description": "Access role",
+          "enum": ["member", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Account creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp"
+        }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "UserBillingAccount": {
+      "title": "UserBillingAccount",
+      "description": "Isolated PII and subscription entitlement record for weekly, monthly, or annual plans",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "planTier": {
+          "type": "string",
+          "description": "Active entitled billing tier",
+          "enum": ["trial", "weekly", "monthly", "annual"]
+        },
+        "requestedPlanTier": {
+          "type": "string",
+          "description": "Selected billing cadence for checkout or renewal",
+          "enum": ["weekly", "monthly", "annual"]
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "description": "Entitlement lifecycle state",
+          "enum": ["trialing", "active", "past_due", "canceled"]
+        },
+        "autoRenew": {
+          "type": "boolean",
+          "description": "Whether automatic recurring payment authorization is enabled"
+        },
+        "currentPeriodEnd": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Current paid or trial period expiration timestamp",
+          "maxLength": 64
+        },
+        "piDeviceLabel": {
+          "type": "string",
+          "description": "Registered Raspberry Pi 400 hostname or device label",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Billing record creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last billing update timestamp"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "planTier",
+        "requestedPlanTier",
+        "subscriptionStatus",
+        "autoRenew",
+        "currentPeriodEnd",
+        "piDeviceLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceConfig": {
+      "title": "WorkspaceConfig",
+      "description": "User-owned Raspberry Pi 400 tariff, appliance, and IO relay configuration",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tariff": {
+          "type": "object",
+          "description": "Finnish VAT, grid transfer, threshold, and fuse settings"
+        },
+        "appliances": {
+          "type": "array",
+          "description": "Configured household appliances (max 25)"
+        },
+        "ioConfig": {
+          "type": "object",
+          "description": "Pi IO HAT profile and relay channel mappings"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last configuration sync timestamp"
+        }
+      },
+      "required": ["uid", "tariff", "appliances", "ioConfig", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Primary user profile document"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserBillingAccount" },
+      "description": "Private PII and subscription entitlement document (docId = account)"
+    },
+    "/users/{userId}/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/WorkspaceConfig" },
+      "description": "Synced Pi 400 appliance, tariff, and IO relay configuration (workspaceId = default)"
+    }
+  }
+}

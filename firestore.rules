@@ -1,0 +1,208 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email in ['brew.stephen@gmail.com', 'brew.stephen@googlemail.com'] ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.role in ['member', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBillingAccount(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'planTier',
+          'requestedPlanTier',
+          'subscriptionStatus',
+          'autoRenew',
+          'currentPeriodEnd',
+          'piDeviceLabel',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'planTier',
+          'requestedPlanTier',
+          'subscriptionStatus',
+          'autoRenew',
+          'currentPeriodEnd',
+          'piDeviceLabel',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 200
+        && data.planTier in ['trial', 'weekly', 'monthly', 'annual']
+        && data.requestedPlanTier in ['weekly', 'monthly', 'annual']
+        && data.subscriptionStatus in ['trialing', 'active', 'past_due', 'canceled']
+        && data.autoRenew is bool
+        && data.currentPeriodEnd is string
+        && data.currentPeriodEnd.size() >= 10
+        && data.currentPeriodEnd.size() <= 64
+        && data.piDeviceLabel is string
+        && data.piDeviceLabel.size() >= 1
+        && data.piDeviceLabel.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspace(data, userId) {
+      return data.keys().hasAll(['uid', 'tariff', 'appliances', 'ioConfig', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'tariff', 'appliances', 'ioConfig', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.tariff is map
+        && data.tariff.keys().size() <= 20
+        && data.appliances is list
+        && data.appliances.size() <= 25
+        && (data.appliances.size() == 0 || data.appliances[0] is map)
+        && data.ioConfig is map
+        && data.ioConfig.keys().size() <= 15
+        && data.updatedAt is timestamp;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isAdmin() && isValidId(adminId);
+      allow list, create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && (isOwner(userId) || isAdmin())
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || incoming().role == 'member');
+      allow update: if isValidId(userId)
+        && (isOwner(userId) || isAdmin())
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && docId == 'account' && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isValidId(userId)
+          && docId == 'account'
+          && (isOwner(userId) || isAdmin())
+          && isValidBillingAccount(incoming(), userId)
+          && existsAfter(/databases/$(database)/documents/users/$(userId))
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (incoming().planTier == 'trial' && incoming().subscriptionStatus == 'trialing')
+          );
+        allow update: if isValidId(userId)
+          && docId == 'account'
+          && (isOwner(userId) || isAdmin())
+          && isValidBillingAccount(incoming(), userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (
+              incoming().planTier == existing().planTier &&
+              incoming().subscriptionStatus == existing().subscriptionStatus &&
+              incoming().currentPeriodEnd == existing().currentPeriodEnd &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'requestedPlanTier',
+                'autoRenew',
+                'piDeviceLabel',
+                'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(userId) && isAdmin();
+      }
+
+      match /workspaces/{workspaceId} {
+        allow get: if isValidId(userId) && workspaceId == 'default' && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (
+          (isOwner(userId) && existing().uid == request.auth.uid) ||
+          isAdmin()
+        );
+        allow create: if isValidId(userId)
+          && workspaceId == 'default'
+          && (isOwner(userId) || isAdmin())
+          && isValidWorkspace(incoming(), userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && workspaceId == 'default'
+          && (isOwner(userId) || isAdmin())
+          && isValidWorkspace(incoming(), userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'tariff',
+            'appliances',
+            'ioConfig',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      }
+    }
+  }
+}

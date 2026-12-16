@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=VirtaPi
+Comment=Finland Electricity Spot Monitor & Pi IO HAT Controller
+Exec=/opt/virtapi/packaging/virtapi-kiosk.sh http://127.0.0.1:3000
+Terminal=false
+Categories=Utility;System;
+StartupNotify=false

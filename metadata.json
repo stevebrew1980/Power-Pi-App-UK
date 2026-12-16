@@ -1,0 +1,8 @@
+{
+  "name": "Remix PowerPi",
+  "description": "Real-time Nord Pool UK electricity spot price monitor and smart appliance scheduler for Raspberry Pi 400 based in UK. Keep all other settings but change currency to GBP.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

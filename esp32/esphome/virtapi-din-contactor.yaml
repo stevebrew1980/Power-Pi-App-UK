@@ -1,0 +1,54 @@
+esphome:
+  name: virtapi-din-contactor
+  friendly_name: VirtaPi Consumer Unit Relay Controller
+
+esp32:
+  board: esp32dev
+  framework:
+    type: esp-idf
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+time:
+  - platform: sntp
+    id: helsinki_time
+    timezone: "EET-2EEST,M3.5.0/3,M10.5.0/4"
+    servers:
+      - fi.pool.ntp.org
+      - pool.ntp.org
+
+# Safe ESP32 GPIOs driving DIN-rail modular contactor coils (via opto-isolated 5V/12V pilot relays)
+switch:
+  - platform: gpio
+    pin: GPIO16
+    id: ch1_ev_contactor
+    name: "CH1 EV Charger Contactor Pilot"
+    restore_mode: ALWAYS_OFF
+
+  - platform: gpio
+    pin: GPIO17
+    id: ch2_boiler_contactor
+    name: "CH2 Hot Water Boiler Contactor Pilot"
+    restore_mode: ALWAYS_OFF
+
+  - platform: gpio
+    pin: GPIO18
+    id: ch3_floor_contactor
+    name: "CH3 Underfloor Heating Contactor Pilot"
+    restore_mode: ALWAYS_OFF
+
+  - platform: gpio
+    pin: GPIO19
+    id: ch4_aux_contactor
+    name: "CH4 Auxiliary Load Contactor Pilot"
+    restore_mode: ALWAYS_OFF
