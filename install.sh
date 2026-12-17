@@ -255,9 +255,9 @@ if [[ -f "${INSTALL_DIR}/dist/index.html" && -f "${INSTALL_DIR}/dist/server.cjs"
 else
   log "Installing npm dependencies and building VirtaPi for Raspberry Pi..."
   if [[ -f "${INSTALL_DIR}/package-lock.json" ]]; then
-    npm ci
+    npm ci --no-audit --no-fund
   else
-    npm install
+    npm install --no-audit --no-fund
   fi
   npm run build:pi
 fi
@@ -278,7 +278,7 @@ if [[ "$ENABLE_SERVICE" -eq 1 ]] && command -v systemctl >/dev/null 2>&1; then
 
   $SUDO tee "/etc/systemd/system/${APP_NAME}.service" >/dev/null <<EOF
 [Unit]
-Description=VirtaPi — Finland Spot Price & Pi IO HAT Controller
+Description=VirtaPi — UK Spot Price & Pi IO HAT Controller
 After=network-online.target
 Wants=network-online.target
 
